@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wander — Your next trip, planned.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ─── Reset & Tokens ─────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:  #0A1628;
+  --blue:  #1B4FD8;
+  --blue-m:#2563EB;
+  --blue-l:#3B82F6;
+  --sky:   #EFF6FF;
+  --sky-d: #DBEAFE;
+  --white: #FFFFFF;
+  --slate: #64748B;
+  --muted: #94A3B8;
+  --border:#E2E8F0;
+  --bg:    #F8FAFF;
+  --card:  #FFFFFF;
+  --green: #059669;
+  --amber: #D97706;
+  --red:   #DC2626;
+  --d1:#1B4FD8;--d2:#0891B2;--d3:#7C3AED;--d4:#0D9488;
+  --font-d:'Playfair Display',Georgia,serif;
+  --font-b:'Manrope',system-ui,sans-serif;
+  --nav-h:64px;
+  --tab-h:52px;
+  --sh:0 4px 24px rgba(10,22,40,.08);
+  --sh-sm:0 2px 8px rgba(10,22,40,.06);
+  --sh-lg:0 16px 48px rgba(10,22,40,.14);
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-b);background:var(--bg);color:var(--navy);min-height:100vh;font-size:15px;line-height:1.6;overflow-x:hidden}
+::selection{background:var(--sky-d);color:var(--blue)}
+
+/* ─── SCROLLBAR ──────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:3px}
+
+/* ─── TOP NAV ────────────────────────────────────────────── */
+.topnav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  height:var(--nav-h);
+  background:rgba(255,255,255,.92);
+  backdrop-filter:blur(16px);
+  border-bottom:1px solid rgba(226,232,240,.8);
+  display:flex;align-items:center;
+  padding:0 32px;
+  gap:24px;
+}
+.nav-logo{font-family:var(--font-d);font-size:1.45rem;font-weight:600;color:var(--blue);letter-spacing:-.5px;text-decoration:none;flex-shrink:0}
+.nav-logo span{color:var(--navy)}
+.nav-spacer{flex:1}
+.nav-cta{padding:8px 20px;background:var(--blue);color:white;border:none;border-radius:100px;font-family:var(--font-b);font-size:.82rem;font-weight:600;cursor:pointer;transition:all .2s;letter-spacing:.2px}
+.nav-cta:hover{background:var(--blue-m);transform:translateY(-1px);box-shadow:0 4px 12px rgba(27,79,216,.3)}
+.nav-link{font-size:.85rem;color:var(--slate);cursor:pointer;transition:color .15s;text-decoration:none;font-weight:500}
+.nav-link:hover{color:var(--blue)}
+
+/* ─── TABS ───────────────────────────────────────────────── */
+.tabs-wrap{
+  position:sticky;top:var(--nav-h);z-index:90;
+  background:rgba(255,255,255,.95);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+}
+.tabs{
+  display:flex;align-items:stretch;
+  max-width:1100px;margin:0 auto;
+  padding:0 32px;
+  height:var(--tab-h);
+  gap:0;
+}
+.tab-item{
+  display:flex;align-items:center;gap:7px;
+  padding:0 20px;
+  font-size:.85rem;font-weight:600;
+  color:var(--slate);
+  cursor:pointer;
+  border-bottom:2.5px solid transparent;
+  transition:all .2s;
+  text-decoration:none;
+  white-space:nowrap;
+  position:relative;
+}
+.tab-item svg{width:16px;height:16px;flex-shrink:0}
+.tab-item:hover{color:var(--blue)}
+.tab-item.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* ─── CONTENT AREA ───────────────────────────────────────── */
+.page{display:none;padding-top:0}
+.page.active{display:block}
+.container{max-width:1100px;margin:0 auto;padding:0 32px}
+
+/* ─── HERO ───────────────────────────────────────────────── */
+.hero{
+  background:linear-gradient(160deg,#0A1628 0%,#1B4FD8 55%,#2D8CF0 100%);
+  padding:72px 32px 60px;
+  text-align:center;
+  position:relative;
+  overflow:hidden;
+}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+.hero > *{position:relative;z-index:1}
+.hero-eyebrow{font-size:.78rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:16px}
+.hero-title{font-family:var(--font-d);font-size:clamp(2.2rem,5vw,3.4rem);color:white;line-height:1.15;margin-bottom:18px;font-weight:400}
+.hero-title em{font-style:italic;color:#93C5FD}
+.hero-sub{font-size:1.05rem;color:rgba(255,255,255,.75);max-width:500px;margin:0 auto 36px;line-height:1.65;font-weight:400}
+.hero-input-wrap{
+  position:relative;z-index:2;
+  max-width:680px;margin:0 auto;
+  background:white;border-radius:16px;
+  box-shadow:0 20px 60px rgba(0,0,0,.25);
+  overflow:hidden;
+}
+.hero-textarea{
+  width:100%;padding:20px 24px 16px;
+  font-family:var(--font-b);font-size:.95rem;
+  border:none;outline:none;resize:none;
+  color:var(--navy);line-height:1.6;
+  min-height:100px;background:white;
+}
+.hero-textarea::placeholder{color:#94A3B8}
+.hero-controls{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 16px;
+  border-top:1px solid var(--border);
+  background:#FAFBFF;
+  flex-wrap:wrap;
+}
+.ctrl-group{display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap}
+.ctrl-label{font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
+.ctrl-input{height:34px;padding:0 10px;background:white;border:1.5px solid var(--border);border-radius:8px;font-family:var(--font-b);font-size:.82rem;color:var(--navy);outline:none;transition:border-color .15s;cursor:pointer;appearance:none;-webkit-appearance:none}
+.ctrl-input:focus{border-color:var(--blue)}
+.ctrl-input[type="number"]{width:60px;text-align:center}
+.ctrl-input[type="time"]{width:100px;color-scheme:light}
+select.ctrl-input{width:110px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2394A3B8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;padding-right:26px}
+.hero-btn{padding:0 24px;height:38px;background:var(--blue);color:white;border:none;border-radius:9px;font-family:var(--font-b);font-size:.85rem;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:7px;white-space:nowrap;flex-shrink:0}
+.hero-btn:hover{background:var(--blue-m);transform:translateY(-1px);box-shadow:0 4px 14px rgba(27,79,216,.35)}
+.hero-btn svg{width:14px;height:14px}
+
+/* Per-day times pill group */
+.day-times{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.day-time-item{display:flex;align-items:center;gap:5px;background:white;border:1.5px solid var(--border);border-radius:8px;padding:3px 8px;font-size:.75rem;color:var(--slate);font-weight:600}
+.day-time-item input[type="time"]{border:none;outline:none;font-family:var(--font-b);font-size:.75rem;color:var(--navy);background:transparent;width:76px;color-scheme:light}
+
+/* ─── SECTION HEADER ─────────────────────────────────────── */
+.sec-hdr{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px}
+.sec-title{font-family:var(--font-d);font-size:1.5rem;color:var(--navy);font-weight:400}
+.sec-link{font-size:.82rem;color:var(--blue);font-weight:600;cursor:pointer;text-decoration:none;transition:opacity .15s}
+.sec-link:hover{opacity:.75}
+
+/* ─── QUICK START CHIPS ──────────────────────────────────── */
+.chips-row{display:flex;gap:8px;flex-wrap:wrap;padding:24px 32px;max-width:1100px;margin:0 auto}
+.chip{display:flex;align-items:center;gap:6px;padding:8px 16px;background:white;border:1.5px solid var(--border);border-radius:100px;font-size:.82rem;font-weight:500;color:var(--slate);cursor:pointer;transition:all .18s;white-space:nowrap;box-shadow:var(--sh-sm)}
+.chip:hover{border-color:var(--blue);color:var(--blue);background:var(--sky);transform:translateY(-1px)}
+
+/* ─── RESULT SECTION ─────────────────────────────────────── */
+.result-section{padding:32px 32px;max-width:1100px;margin:0 auto}
+.result-grid{display:grid;grid-template-columns:1fr 360px;gap:28px;align-items:start}
+@media(max-width:900px){.result-grid{grid-template-columns:1fr}}
+
+/* Map */
+.map-card{border-radius:16px;overflow:hidden;box-shadow:var(--sh);border:1px solid var(--border);position:sticky;top:calc(var(--nav-h)+var(--tab-h)+20px)}
+#map{height:480px;width:100%}
+
+/* Stats bar */
+.stats-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.stat-chip{background:white;border:1px solid var(--border);border-radius:100px;padding:6px 16px;font-size:.8rem;font-weight:600;color:var(--slate);display:flex;align-items:center;gap:6px;box-shadow:var(--sh-sm)}
+.stat-chip strong{color:var(--blue);font-size:.9rem}
+
+/* Warn */
+.warn{background:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid var(--amber);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+.warn-title{font-weight:700;font-size:.83rem;color:#92400E;margin-bottom:6px}
+.warn ul{padding-left:14px}
+.warn li{font-size:.8rem;color:#92400E;margin-bottom:3px}
+
+/* Day card */
+.day-card{background:white;border-radius:14px;box-shadow:var(--sh-sm);border:1px solid var(--border);overflow:hidden;margin-bottom:16px;animation:rise .35s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.day-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border)}
+.day-hdr-left{display:flex;align-items:center;gap:10px}
+.day-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.day-label{font-family:var(--font-d);font-size:1.05rem;font-weight:600;color:var(--navy)}
+.day-meta{font-size:.76rem;color:var(--muted);background:var(--bg);padding:3px 10px;border-radius:100px;border:1px solid var(--border)}
+.stops{padding:4px 0}
+.stop{display:flex}
+.stop-rail{width:48px;display:flex;flex-direction:column;align-items:center;padding-top:14px;flex-shrink:0}
+.stop-num{width:22px;height:22px;border-radius:50%;color:white;font-size:.68rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+.stop-line{width:2px;flex:1;min-height:16px;margin-top:3px;opacity:.2}
+.stop:last-child .stop-line{display:none}
+.stop-body{flex:1;padding:13px 20px 10px 0}
+.stop-name{font-weight:700;font-size:.92rem;color:var(--navy);margin-bottom:4px}
+.stop-tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+.tag{font-size:.68rem;font-weight:600;padding:2px 8px;border-radius:100px;background:var(--bg);color:var(--slate);border:1px solid var(--border)}
+.stop-note{font-size:.75rem;color:var(--muted);font-style:italic;margin-bottom:6px}
+/* Transit block */
+.transit-block{background:var(--sky);border:1px solid var(--sky-d);border-radius:8px;padding:10px 13px;margin-top:4px}
+.transit-block-title{font-size:.73rem;font-weight:700;color:var(--blue);margin-bottom:7px;display:flex;align-items:center;gap:5px}
+.transit-opt{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(219,234,254,.8);font-size:.77rem}
+.transit-opt:last-child{border-bottom:none;padding-bottom:0}
+.t-icon{font-size:.9rem;width:20px;text-align:center;flex-shrink:0}
+.t-info{flex:1}
+.t-mode{font-weight:600;color:#1E40AF}
+.t-detail{color:#3B82F6;font-size:.7rem;margin-top:1px}
+.t-time{font-weight:700;color:#1E3A8A;font-size:.82rem;white-space:nowrap}
+.t-badge{font-size:.62rem;padding:1px 5px;border-radius:3px;font-weight:700;margin-left:4px}
+.t-badge.fast{background:#DCFCE7;color:#166534}
+.t-badge.cheap{background:#FEF9C3;color:#854D0E}
+
+/* Feas sidebar */
+.feas-sidebar{background:white;border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:var(--sh-sm);margin-bottom:20px}
+.feas-title{font-weight:700;font-size:.85rem;color:var(--navy);margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.feas-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:.82rem}
+.feas-row:last-child{border-bottom:none}
+.feas-day{color:var(--slate);font-weight:500}
+
+/* Toolbar */
+.result-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:22px}
+.rt-title{font-family:var(--font-d);font-size:1.25rem;font-weight:400;color:var(--navy);flex:1}
+.rt-btn{display:flex;align-items:center;gap:5px;padding:7px 15px;border:1.5px solid var(--border);border-radius:8px;background:white;font-family:var(--font-b);font-size:.78rem;font-weight:600;color:var(--slate);cursor:pointer;transition:all .15s;white-space:nowrap}
+.rt-btn:hover{border-color:var(--blue);color:var(--blue);background:var(--sky)}
+.rt-btn svg{width:13px;height:13px}
+.rt-btn.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.rt-btn.primary:hover{background:var(--blue-m)}
+
+/* ─── BUILD PAGE ─────────────────────────────────────────── */
+.build-layout{display:grid;grid-template-columns:320px 1fr;gap:0;min-height:calc(100vh - var(--nav-h) - var(--tab-h));align-items:stretch}
+.build-panel{background:white;border-right:1px solid var(--border);padding:24px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;max-height:calc(100vh - var(--nav-h) - var(--tab-h));position:sticky;top:calc(var(--nav-h)+var(--tab-h))}
+.build-panel::-webkit-scrollbar{width:4px}
+.build-panel::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:2px}
+.build-map-wrap{flex:1;display:flex;flex-direction:column}
+#buildMap{flex:1;min-height:400px}
+.build-result{padding:24px;background:var(--bg)}
+
+.field-label{font-size:.68rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:5px;display:block}
+.field-input{width:100%;height:36px;padding:0 11px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;font-family:var(--font-b);font-size:.83rem;color:var(--navy);outline:none;transition:border-color .15s;appearance:none;-webkit-appearance:none}
+.field-input:focus{border-color:var(--blue);background:white}
+select.field-input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2394A3B8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;padding-right:26px;background-color:var(--bg)}
+input[type="number"].field-input{text-align:center}
+input[type="time"].field-input{color-scheme:light}
+.row2-f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3-f{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+
+.places-list{max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:10px}
+.places-list::-webkit-scrollbar{width:4px}
+.places-list::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:2px}
+.place-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.place-row:last-child{border-bottom:none}
+.place-row:hover{background:var(--sky)}
+.place-row.sel{background:var(--sky);border-left:3px solid var(--blue)}
+.place-check{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .12s}
+.place-row.sel .place-check{background:var(--blue);border-color:var(--blue)}
+.place-check svg{width:8px;height:8px;display:none}
+.place-row.sel .place-check svg{display:block}
+.place-name{font-size:.82rem;font-weight:600;color:var(--navy);flex:1}
+.place-meta{font-size:.7rem;color:var(--muted)}
+
+.sel-summary{background:var(--sky);border:1px solid var(--sky-d);border-radius:10px;padding:11px 14px;font-size:.8rem;color:var(--blue);font-weight:600}
+.build-btn{width:100%;padding:11px;background:var(--blue);color:white;border:none;border-radius:10px;font-family:var(--font-b);font-size:.88rem;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:7px}
+.build-btn:hover{background:var(--blue-m);transform:translateY(-1px);box-shadow:0 4px 14px rgba(27,79,216,.3)}
+.build-btn svg{width:14px;height:14px}
+.cat-header{padding:8px 12px 4px;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);background:var(--bg);border-bottom:1px solid var(--border)}
+
+/* Day times grid */
+.day-times-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dtime-item{display:flex;flex-direction:column;gap:3px}
+.dtime-label{font-size:.65rem;font-weight:600;color:var(--muted)}
+.dtime-input{height:32px;padding:0 8px;background:var(--bg);border:1.5px solid var(--border);border-radius:7px;font-family:var(--font-b);font-size:.78rem;color:var(--navy);outline:none;width:100%;color-scheme:light;transition:border-color .15s}
+.dtime-input:focus{border-color:var(--blue);background:white}
+
+/* ─── EXPLORE PAGE ───────────────────────────────────────── */
+.explore-hero{background:linear-gradient(135deg,#0A1628,#1B4FD8);padding:48px 32px;text-align:center}
+.explore-hero-title{font-family:var(--font-d);font-size:2rem;color:white;margin-bottom:10px;font-weight:400}
+.explore-hero-sub{color:rgba(255,255,255,.7);font-size:.95rem;max-width:440px;margin:0 auto}
+.city-filter{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:20px 32px;max-width:900px;margin:0 auto}
+.city-pill{padding:7px 18px;border-radius:100px;border:2px solid var(--border);background:white;font-size:.82rem;font-weight:600;color:var(--slate);cursor:pointer;transition:all .18s}
+.city-pill:hover,.city-pill.active{border-color:var(--blue);color:var(--blue);background:var(--sky)}
+.explore-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px;padding:24px 32px;max-width:1100px;margin:0 auto}
+.guide-card{background:white;border-radius:16px;border:1px solid var(--border);overflow:hidden;cursor:pointer;transition:all .2s;box-shadow:var(--sh-sm)}
+.guide-card:hover{transform:translateY(-4px);box-shadow:var(--sh-lg);border-color:var(--sky-d)}
+.guide-cover{height:160px;display:flex;align-items:center;justify-content:center;font-size:3.5rem;position:relative;overflow:hidden}
+.guide-badge{position:absolute;top:12px;right:12px;background:white;border-radius:100px;padding:4px 10px;font-size:.7rem;font-weight:700;color:var(--blue);box-shadow:var(--sh-sm);display:flex;align-items:center;gap:4px}
+.guide-body{padding:16px 18px}
+.guide-city{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--blue);margin-bottom:5px}
+.guide-title{font-family:var(--font-d);font-size:1.1rem;color:var(--navy);margin-bottom:8px;line-height:1.3;font-weight:600}
+.guide-meta{display:flex;align-items:center;justify-content:space-between;font-size:.74rem;color:var(--muted)}
+.guide-author{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--slate)}
+.guide-avatar{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.65rem;color:white;font-weight:700;flex-shrink:0}
+.guide-stats{display:flex;align-items:center;gap:10px}
+.guide-stat{display:flex;align-items:center;gap:3px}
+.stars{color:#F59E0B;font-size:.75rem}
+.guide-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.guide-tag{font-size:.68rem;font-weight:600;padding:2px 8px;border-radius:100px;background:var(--bg);color:var(--slate);border:1px solid var(--border)}
+/* Trip detail modal */
+.guide-modal-overlay{position:fixed;inset:0;background:rgba(10,22,40,.5);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;padding:20px}
+.guide-modal-overlay.open{opacity:1;pointer-events:all}
+.guide-modal{background:white;border-radius:20px;width:100%;max-width:640px;max-height:85vh;overflow-y:auto;box-shadow:var(--sh-lg);transform:translateY(12px);transition:transform .2s}
+.guide-modal-overlay.open .guide-modal{transform:translateY(0)}
+.guide-modal::-webkit-scrollbar{width:5px}
+.guide-modal::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:3px}
+.gm-header{padding:24px 24px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.gm-close{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);background:white;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1.1rem;color:var(--slate);flex-shrink:0;transition:all .15s}
+.gm-close:hover{border-color:var(--blue);color:var(--blue)}
+.gm-body{padding:16px 24px 28px}
+.gm-stop{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.gm-stop:last-child{border-bottom:none}
+.gm-num{width:26px;height:26px;border-radius:50%;color:white;font-size:.72rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.gm-stop-name{font-weight:700;font-size:.9rem;color:var(--navy)}
+.gm-stop-meta{font-size:.78rem;color:var(--muted);margin-top:2px}
+.copy-btn{width:100%;padding:12px;background:var(--blue);color:white;border:none;border-radius:10px;font-family:var(--font-b);font-size:.88rem;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:16px}
+.copy-btn:hover{background:var(--blue-m)}
+
+/* ─── MY TRIPS PAGE ──────────────────────────────────────── */
+.my-layout{max-width:900px;margin:0 auto;padding:36px 32px;display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:start}
+.my-sidebar{background:white;border-radius:16px;border:1px solid var(--border);overflow:hidden;box-shadow:var(--sh-sm)}
+.my-acct{padding:24px;background:linear-gradient(135deg,#0A1628,#1B4FD8);display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.my-avatar{width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-family:var(--font-d);font-size:1.5rem;color:white}
+.my-name{font-weight:700;color:white;font-size:1rem}
+.my-email{font-size:.75rem;color:rgba(255,255,255,.6)}
+.my-plan{font-size:.68rem;font-weight:700;padding:3px 10px;border-radius:100px;background:rgba(255,255,255,.15);color:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.2);letter-spacing:.5px;text-transform:uppercase}
+.my-settings{padding:8px 0}
+.my-setting-row{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;font-size:.83rem;color:var(--slate);cursor:pointer;transition:background .12s;font-weight:500}
+.my-setting-row:hover{background:var(--bg);color:var(--blue)}
+.my-setting-row svg{width:13px;height:13px;opacity:.4}
+.my-content{display:flex;flex-direction:column;gap:20px}
+.my-section{background:white;border-radius:14px;border:1px solid var(--border);overflow:hidden;box-shadow:var(--sh-sm)}
+.my-section-hdr{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.my-section-title{font-weight:700;font-size:.88rem;color:var(--navy)}
+.my-section-count{font-size:.75rem;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:100px;border:1px solid var(--border)}
+.trip-row{display:flex;align-items:center;gap:12px;padding:13px 20px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.trip-row:last-child{border-bottom:none}
+.trip-row:hover{background:var(--sky)}
+.trip-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0}
+.trip-info{flex:1;min-width:0}
+.trip-name{font-weight:700;font-size:.87rem;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trip-meta{font-size:.73rem;color:var(--muted);display:flex;gap:8px;margin-top:2px}
+.trip-arrow{color:var(--muted);font-size:.9rem;opacity:.5}
+.empty-trips{padding:32px 20px;text-align:center;color:var(--muted);font-size:.85rem;font-style:italic}
+
+/* ─── EXPORT MODAL ───────────────────────────────────────── */
+.modal-overlay{position:fixed;inset:0;background:rgba(10,22,40,.5);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;padding:20px}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:white;border-radius:20px;padding:28px;width:100%;max-width:380px;box-shadow:var(--sh-lg);transform:translateY(10px);transition:transform .2s}
+.modal-overlay.open .modal{transform:translateY(0)}
+.modal-title{font-family:var(--font-d);font-size:1.3rem;color:var(--navy);margin-bottom:5px}
+.modal-sub{font-size:.82rem;color:var(--muted);margin-bottom:18px}
+.exp-opts{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.exp-btn{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;transition:all .15s;background:white}
+.exp-btn:hover{border-color:var(--blue);background:var(--sky)}
+.exp-ico{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0}
+.exp-label{font-weight:700;font-size:.87rem;color:var(--navy)}
+.exp-sub{font-size:.74rem;color:var(--muted)}
+.modal-cancel{width:100%;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:9px;cursor:pointer;font-family:var(--font-b);font-size:.85rem;color:var(--muted);transition:color .15s}
+.modal-cancel:hover{color:var(--navy)}
+
+/* ─── TOAST ──────────────────────────────────────────────── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--navy);color:white;padding:12px 20px;border-radius:10px;font-size:.83rem;font-weight:600;box-shadow:var(--sh-lg);z-index:999;transform:translateY(50px);opacity:0;transition:all .3s;display:flex;align-items:center;gap:8px}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ─── EMPTY STATE ────────────────────────────────────────── */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:60px 32px;text-align:center;color:var(--muted)}
+.empty-ico{font-size:3rem;opacity:.3}
+.empty-t{font-family:var(--font-d);font-size:1.3rem;color:var(--navy);opacity:.4;font-weight:400}
+.empty-s{font-size:.85rem;max-width:300px;line-height:1.65}
+
+/* ─── SPINNER ────────────────────────────────────────────── */
+.spin-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;padding:60px}
+.spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ══ TOP NAV ════════════════════════════════════════════ -->
+<nav class="topnav">
+  <a class="nav-logo" href="#"><span>wan</span>der</a>
+  <a class="nav-link">About</a>
+  <a class="nav-link">Blog</a>
+  <div class="nav-spacer"></div>
+  <a class="nav-link">Sign In</a>
+  <button class="nav-cta" onclick="alert('Upgrade to Pro — $9/mo or $79/yr')">Try Pro</button>
+</nav>
+
+<!-- ══ TABS ═══════════════════════════════════════════════ -->
+<div class="tabs-wrap" style="margin-top:var(--nav-h)">
+  <div class="tabs">
+    <a class="tab-item active" onclick="showPage('discover')" id="t-discover">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      Discover
+    </a>
+    <a class="tab-item" onclick="showPage('build')" id="t-build">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      Build
+    </a>
+    <a class="tab-item" onclick="showPage('explore')" id="t-explore">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0"/><path d="M12 8l-2 8 4-4 4 4-2-8"/></svg>
+      Explore
+    </a>
+    <a class="tab-item" onclick="showPage('mytrips')" id="t-mytrips">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      My Trips
+    </a>
+  </div>
+</div>
+
+<!-- ══ DISCOVER PAGE ══════════════════════════════════════ -->
+<div class="page active" id="page-discover">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-eyebrow">AI-Powered Travel Planning</div>
+    <h1 class="hero-title">Turn your wishlist into<br><em>a real trip</em></h1>
+    <p class="hero-sub">Paste your travel ideas — anything from TikTok saves to random notes. Wander builds you a realistic, optimized map itinerary in seconds.</p>
+    <div class="hero-input-wrap">
+      <textarea class="hero-textarea" id="userInput" rows="3" placeholder="e.g. Boston 2 days — Harvard, seafood by the water, coffee in North End, some museums, staying downtown…">I want to go to Boston for 2 days. I like coffee shops and museums. I want to visit Harvard, Quincy Market, Newbury Street, Isabella Stewart Gardner Museum, and a seafood place near the waterfront. Staying near South Station.</textarea>
+      <div class="hero-controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Days</span>
+          <input type="number" class="ctrl-input" id="tripDays" min="1" max="7" value="2" oninput="renderDayTimes('heroTimesRow',this.value)">
+          <span class="ctrl-label">Pace</span>
+          <select class="ctrl-input" id="tripPace">
+            <option value="Relaxed">🌿 Easy</option>
+            <option value="Balanced" selected>⚖️ Balanced</option>
+            <option value="Packed">⚡ Packed</option>
+          </select>
+        </div>
+        <button class="hero-btn" onclick="generatePlan()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Plan My Trip
+        </button>
+      </div>
+      <!-- Per-day start times -->
+      <div style="padding:10px 16px 14px;border-top:1px solid var(--border);background:#FAFBFF">
+        <div style="font-size:.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px">Start time per day</div>
+        <div class="day-times" id="heroTimesRow"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick start chips -->
+  <div class="chips-row">
+    <span style="font-size:.78rem;font-weight:600;color:var(--muted);padding:8px 0;align-self:center">Quick start:</span>
+    <div class="chip" onclick="loadExample('boston')">🦞 Boston 2 days</div>
+    <div class="chip" onclick="loadExample('nyc')">🗽 NYC weekend</div>
+    <div class="chip" onclick="loadExample('dc')">🏛️ Washington D.C.</div>
+    <div class="chip" onclick="loadExample('pittsburgh')">🌉 Pittsburgh</div>
+    <div class="chip" onclick="loadExample('philadelphia')">🔔 Philadelphia</div>
+    <div class="chip" onclick="loadExample('chicago')">🌬️ Chicago</div>
+    <div class="chip" onclick="loadExample('seattle')">☕ Seattle</div>
+  </div>
+
+  <!-- Results -->
+  <div class="result-section" id="discoverResult" style="display:none">
+    <div class="result-toolbar">
+      <div class="rt-title" id="resultTitle">Your Itinerary</div>
+      <button class="rt-btn" onclick="saveTrip()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save
+      </button>
+      <button class="rt-btn primary" onclick="openExport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export
+      </button>
+    </div>
+    <div class="result-grid">
+      <!-- Left: itinerary -->
+      <div>
+        <div class="stats-row" id="statsRow"></div>
+        <div id="warnBox"></div>
+        <div id="itinCards"></div>
+      </div>
+      <!-- Right: map + feas -->
+      <div>
+        <div class="map-card"><div id="map"></div></div>
+        <div style="margin-top:16px">
+          <div class="feas-sidebar" id="feasBox" style="display:none">
+            <div class="feas-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Feasibility Check
+            </div>
+            <div id="feasRows"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="discoverEmpty" style="padding:20px 32px 60px">
+    <div class="empty">
+      <div class="empty-ico">🗺️</div>
+      <div class="empty-t">Your itinerary appears here</div>
+      <div class="empty-s">Type your trip ideas above and hit Plan My Trip.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BUILD PAGE ══════════════════════════════════════════ -->
+<div class="page" id="page-build">
+  <div class="build-layout">
+    <!-- Left control panel -->
+    <div class="build-panel">
+      <div>
+        <label class="field-label">City</label>
+        <select class="field-input" id="buildCity" onchange="loadCityPlaces()">
+          <option value="boston">🦞 Boston</option>
+          <option value="nyc">🗽 New York City</option>
+          <option value="dc">🏛️ Washington D.C.</option>
+          <option value="pittsburgh">🌉 Pittsburgh</option>
+          <option value="philadelphia">🔔 Philadelphia</option>
+          <option value="chicago">🌬️ Chicago</option>
+          <option value="seattle">☕ Seattle</option>
+        </select>
+      </div>
+      <div class="row2-f">
+        <div><label class="field-label">Days</label><input type="number" class="field-input" id="buildDays" min="1" max="7" value="2" oninput="renderDayTimes('buildTimesGrid',this.value)"></div>
+        <div><label class="field-label">Pace</label>
+          <select class="field-input" id="buildPace">
+            <option value="Relaxed">🌿 Easy</option>
+            <option value="Balanced" selected>⚖️ Balanced</option>
+            <option value="Packed">⚡ Packed</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="field-label">Start time per day</label>
+        <div class="day-times-grid" id="buildTimesGrid"></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <label class="field-label" style="margin:0">Pick Places</label>
+          <span style="font-size:.7rem;font-weight:600;color:var(--blue);cursor:pointer" onclick="clearBuilder()">Clear all</span>
+        </div>
+        <div class="places-list" id="builderList"></div>
+      </div>
+      <div class="sel-summary" id="builderSummary" style="display:none">
+        <span id="selCount" style="font-size:1rem">0</span> places selected · <span id="selEst"></span>
+      </div>
+      <button class="build-btn" onclick="buildFromPicker()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0M12 8v4l3 3"/></svg>
+        Build My Map
+      </button>
+      <div class="feas-sidebar" id="feasBox2" style="display:none">
+        <div class="feas-title">Feasibility Check</div>
+        <div id="feasRows2"></div>
+      </div>
+    </div>
+    <!-- Right: map + results -->
+    <div class="build-map-wrap">
+      <div id="buildMap" style="height:460px;width:100%"></div>
+      <div class="build-result" id="buildResult">
+        <div class="empty">
+          <div class="empty-ico">👆</div>
+          <div class="empty-t">Pick places on the left</div>
+          <div class="empty-s">Click any place in the list or on the map to add it. Hit Build My Map when ready.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ EXPLORE PAGE ════════════════════════════════════════ -->
+<div class="page" id="page-explore">
+  <div class="explore-hero">
+    <h2 class="explore-hero-title">Top-Rated Itineraries</h2>
+    <p class="explore-hero-sub">Real trips from real travelers. Browse, save, and use them as your starting point.</p>
+  </div>
+  <div class="city-filter">
+    <div class="city-pill active" onclick="filterCity('all',this)">All Cities</div>
+    <div class="city-pill" onclick="filterCity('boston',this)">🦞 Boston</div>
+    <div class="city-pill" onclick="filterCity('nyc',this)">🗽 New York</div>
+    <div class="city-pill" onclick="filterCity('dc',this)">🏛️ D.C.</div>
+    <div class="city-pill" onclick="filterCity('pittsburgh',this)">🌉 Pittsburgh</div>
+    <div class="city-pill" onclick="filterCity('philadelphia',this)">🔔 Philadelphia</div>
+    <div class="city-pill" onclick="filterCity('chicago',this)">🌬️ Chicago</div>
+    <div class="city-pill" onclick="filterCity('seattle',this)">☕ Seattle</div>
+  </div>
+  <div class="explore-grid" id="exploreGrid"></div>
+</div>
+
+<!-- ══ MY TRIPS PAGE ══════════════════════════════════════ -->
+<div class="page" id="page-mytrips">
+  <div class="my-layout">
+    <div class="my-sidebar">
+      <div class="my-acct">
+        <div class="my-avatar">W</div>
+        <div class="my-name">Wander User</div>
+        <div class="my-email">user@wander.app</div>
+        <div class="my-plan">Free Plan</div>
+      </div>
+      <div class="my-settings">
+        <div class="my-setting-row" onclick="alert('Upgrade to Pro — $9/mo or $79/yr')">⭐ Upgrade to Pro<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+        <div class="my-setting-row">🔔 Notifications<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+        <div class="my-setting-row">🌙 Appearance<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+        <div class="my-setting-row" onclick="showToast('Signed out')">🚪 Sign Out<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+    </div>
+    <div class="my-content">
+      <div class="my-section">
+        <div class="my-section-hdr">
+          <div class="my-section-title">⭐ Saved Trips</div>
+          <div class="my-section-count" id="savedCount">0</div>
+        </div>
+        <div id="savedList"><div class="empty-trips">No saved trips yet — generate an itinerary and save it!</div></div>
+      </div>
+      <div class="my-section">
+        <div class="my-section-hdr">
+          <div class="my-section-title">🕐 Recent</div>
+          <div class="my-section-count" id="histCount">0</div>
+        </div>
+        <div id="histList"><div class="empty-trips">Your recent itineraries will appear here.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export modal -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal">
+    <div class="modal-title">Export Itinerary</div>
+    <div class="modal-sub">Save or share your trip.</div>
+    <div class="exp-opts">
+      <div class="exp-btn" onclick="exportPDF()"><div class="exp-ico" style="background:#FEF2F2">📄</div><div><div class="exp-label">PDF</div><div class="exp-sub">Print-ready itinerary</div></div></div>
+      <div class="exp-btn" onclick="exportLink()"><div class="exp-ico" style="background:#F0FDF4">🔗</div><div><div class="exp-label">Share Link</div><div class="exp-sub">Anyone with the link can view</div></div></div>
+      <div class="exp-btn" onclick="exportText()"><div class="exp-ico" style="background:#F5F3FF">📋</div><div><div class="exp-label">Copy as Text</div><div class="exp-sub">Paste into notes or messages</div></div></div>
+      <div class="exp-btn" onclick="showToast('🖼️ Image export — coming in Pro');closeExport()"><div class="exp-ico" style="background:#EFF6FF">🖼️</div><div><div class="exp-label">Image (Pro)</div><div class="exp-sub">Share to Instagram, TikTok</div></div></div>
+    </div>
+    <button class="modal-cancel" onclick="closeExport()">Cancel</button>
+  </div>
+</div>
+
+<!-- Guide detail modal -->
+<div class="guide-modal-overlay" id="guideModal">
+  <div class="guide-modal">
+    <div class="gm-header">
+      <div>
+        <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--blue);margin-bottom:4px" id="gmCity"></div>
+        <div style="font-family:var(--font-d);font-size:1.3rem;color:var(--navy);line-height:1.3" id="gmTitle"></div>
+        <div style="font-size:.78rem;color:var(--muted);margin-top:5px" id="gmMeta"></div>
+      </div>
+      <button class="gm-close" onclick="closeGuide()">✕</button>
+    </div>
+    <div class="gm-body">
+      <div id="gmStops"></div>
+      <button class="copy-btn" onclick="useGuideItinerary()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Use This Itinerary
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════
+// CONSTANTS & DATA
+// ════════════════════════════════════════════════════════
+const CAT_EMOJI={Food:"🍽️",Museum:"🏛️",Shopping:"🛍️",Landmark:"📍",Park:"🌿",Transport:"🏠"};
+const DAY_COLORS=["#1B4FD8","#0891B2","#7C3AED","#0D9488"];
+const PACE_CAP={Relaxed:3,Balanced:4,Packed:6};
+const PACE_DUR={Relaxed:1.3,Balanced:1.0,Packed:0.75};
+
+const CITY_DB={
+boston:[
+  {name:"South Station",lat:42.3519,lon:-71.0552,cat:"Transport",dur:15,open:5,close:23,crowd:"Low",note:"Your base / starting point",kw:["south station","station","base","hotel","staying"]},
+  {name:"Quincy Market",lat:42.3600,lon:-71.0542,cat:"Food",dur:60,open:10,close:21,crowd:"High",note:"Iconic food hall — crowded weekends",kw:["quincy","market","food hall","faneuil"]},
+  {name:"Newbury Street",lat:42.3503,lon:-71.0810,cat:"Shopping",dur:90,open:10,close:20,crowd:"Medium",note:"Shopping, galleries & coffee strip",kw:["newbury","shopping","boutique"]},
+  {name:"Harvard University",lat:42.3770,lon:-71.1167,cat:"Landmark",dur:120,open:8,close:20,crowd:"Medium",note:"Free campus walk; tours available",kw:["harvard","cambridge","university"]},
+  {name:"Isabella Stewart Gardner Museum",lat:42.3384,lon:-71.0990,cat:"Museum",dur:120,open:11,close:17,crowd:"Low",note:"⚠️ Book tickets in advance — sells out weekends",kw:["isabella","gardner","gardner museum"]},
+  {name:"North End — Coffee & Pastries",lat:42.3647,lon:-71.0542,cat:"Food",dur:45,open:7,close:22,crowd:"Medium",note:"Mike's Pastry — arrive before 10am",kw:["coffee","pastry","north end","cafe","breakfast"]},
+  {name:"Boston Public Library",lat:42.3495,lon:-71.0779,cat:"Museum",dur:60,open:9,close:17,crowd:"Low",note:"Free entry — Beaux-Arts architecture",kw:["library","public library","books","bookstore"]},
+  {name:"Seaport Seafood District",lat:42.3519,lon:-71.0435,cat:"Food",dur:75,open:11,close:22,crowd:"Medium",note:"Best lobster & chowder in the city",kw:["seafood","lobster","waterfront","seaport","fish","chowder"]},
+  {name:"Boston Common & Public Garden",lat:42.3554,lon:-71.0668,cat:"Park",dur:45,open:6,close:23,crowd:"Medium",note:"Swan Boats in summer — great morning walk",kw:["common","public garden","park","walk"]},
+  {name:"Museum of Fine Arts",lat:42.3394,lon:-71.0942,cat:"Museum",dur:150,open:10,close:17,crowd:"Low",note:"One of the top art museums in the US",kw:["mfa","museum of fine arts","art museum"]},
+  {name:"Beacon Hill",lat:42.3588,lon:-71.0707,cat:"Landmark",dur:60,open:6,close:23,crowd:"Low",note:"Cobblestone streets — best at golden hour",kw:["beacon hill","cobblestone","charles street"]},
+  {name:"Faneuil Hall",lat:42.3601,lon:-71.0561,cat:"Landmark",dur:30,open:9,close:21,crowd:"High",note:"Historic marketplace next to Quincy Market",kw:["faneuil","faneuil hall","historic"]},
+],
+nyc:[
+  {name:"Central Park",lat:40.7851,lon:-73.9683,cat:"Park",dur:90,open:6,close:23,crowd:"High",note:"Enter at 72nd St — rent a bike for the loop",kw:["central park","park","bike"]},
+  {name:"The Metropolitan Museum",lat:40.7794,lon:-73.9632,cat:"Museum",dur:150,open:10,close:17,crowd:"High",note:"Pay-what-you-wish for NY state residents",kw:["met","metropolitan","art","the met"]},
+  {name:"DUMBO Brooklyn",lat:40.7032,lon:-73.9890,cat:"Landmark",dur:90,open:6,close:23,crowd:"Medium",note:"Best Manhattan Bridge photo — mid-morning",kw:["dumbo","brooklyn","bridge view"]},
+  {name:"High Line",lat:40.7480,lon:-74.0048,cat:"Park",dur:60,open:7,close:22,crowd:"Medium",note:"Elevated park with rotating art installations",kw:["high line","highline","chelsea"]},
+  {name:"MoMA",lat:40.7614,lon:-73.9776,cat:"Museum",dur:120,open:10,close:17,crowd:"Medium",note:"Free Friday evenings 5:30–9pm",kw:["moma","modern art"]},
+  {name:"Chelsea Market",lat:40.7424,lon:-74.0060,cat:"Food",dur:60,open:7,close:21,crowd:"Medium",note:"Best food hall in NYC",kw:["chelsea market","food","market"]},
+  {name:"Brooklyn Bridge Walk",lat:40.7061,lon:-73.9969,cat:"Landmark",dur:60,open:0,close:24,crowd:"High",note:"Walk from Manhattan side — 30 min one way",kw:["brooklyn bridge","bridge","walk"]},
+  {name:"Times Square",lat:40.7580,lon:-73.9855,cat:"Landmark",dur:30,open:0,close:24,crowd:"High",note:"Go at night for the full effect",kw:["times square","broadway","midtown"]},
+],
+dc:[
+  {name:"Union Station",lat:38.8973,lon:-77.0069,cat:"Transport",dur:15,open:5,close:23,crowd:"Low",note:"Your base / starting point",kw:["union station","station","base","hotel","staying","dc","washington"]},
+  {name:"National Mall",lat:38.8895,lon:-77.0353,cat:"Park",dur:90,open:6,close:23,crowd:"High",note:"2-mile stretch — best at sunrise or sunset",kw:["mall","national mall","monuments","lincoln","memorials"]},
+  {name:"Lincoln Memorial",lat:38.8893,lon:-77.0502,cat:"Landmark",dur:45,open:0,close:24,crowd:"High",note:"Free, open 24/7 — stunning at night",kw:["lincoln","lincoln memorial","memorial"]},
+  {name:"Smithsonian Air & Space",lat:38.8882,lon:-77.0199,cat:"Museum",dur:120,open:10,close:17,crowd:"High",note:"Most visited museum in the world — arrive early",kw:["air and space","smithsonian","space","nasa"]},
+  {name:"Georgetown Waterfront",lat:38.9026,lon:-77.0607,cat:"Park",dur:60,open:6,close:23,crowd:"Medium",note:"Great walk along the Potomac",kw:["georgetown","waterfront","potomac","river"]},
+  {name:"Capitol Building",lat:38.8899,lon:-77.0091,cat:"Landmark",dur:60,open:8,close:16,crowd:"High",note:"⚠️ Book free tours in advance",kw:["capitol","capitol hill","congress"]},
+  {name:"Eastern Market",lat:38.8836,lon:-76.9968,cat:"Food",dur:60,open:7,close:18,crowd:"Medium",note:"Weekend farmers market — best brunch in DC",kw:["eastern market","market","brunch","food"]},
+],
+pittsburgh:[
+  {name:"Downtown Pittsburgh",lat:40.4406,lon:-79.9959,cat:"Transport",dur:15,open:5,close:23,crowd:"Low",note:"Your base / starting point",kw:["downtown","pittsburgh","station","hotel","staying","base"]},
+  {name:"Mount Washington Overlook",lat:40.4195,lon:-80.0038,cat:"Landmark",dur:60,open:6,close:23,crowd:"Medium",note:"Best view of Pittsburgh — take the Duquesne Incline",kw:["mount washington","overlook","view","incline","duquesne"]},
+  {name:"Carnegie Museum of Art",lat:40.4432,lon:-79.9504,cat:"Museum",dur:120,open:10,close:17,crowd:"Low",note:"World-class collection in Oakland",kw:["carnegie museum","carnegie","museum","art"]},
+  {name:"Strip District",lat:40.4497,lon:-79.9856,cat:"Food",dur:90,open:7,close:15,crowd:"High",note:"Go Saturday morning — best food market",kw:["strip district","strip","market","food","pierogies"]},
+  {name:"Andy Warhol Museum",lat:40.4488,lon:-80.0032,cat:"Museum",dur:90,open:10,close:17,crowd:"Low",note:"7 floors dedicated to Pittsburgh's most famous son",kw:["warhol","andy warhol","museum","pop art"]},
+  {name:"Point State Park",lat:40.4419,lon:-80.0083,cat:"Park",dur:45,open:6,close:23,crowd:"Medium",note:"Where three rivers meet — iconic fountain",kw:["point state park","fountain","rivers","three rivers"]},
+  {name:"Primanti Brothers",lat:40.4468,lon:-79.9872,cat:"Food",dur:45,open:0,close:24,crowd:"Medium",note:"Pittsburgh's legendary sandwich — fries go inside",kw:["primanti","sandwich","primanti brothers","food"]},
+],
+philadelphia:[
+  {name:"30th Street Station",lat:39.9566,lon:-75.1822,cat:"Transport",dur:15,open:5,close:23,crowd:"Low",note:"Your base / starting point",kw:["30th street","station","hotel","staying","base","philadelphia","philly"]},
+  {name:"Liberty Bell & Independence Hall",lat:39.9489,lon:-75.1500,cat:"Landmark",dur:90,open:9,close:17,crowd:"High",note:"Free — book timed entry for Independence Hall",kw:["liberty bell","independence hall","liberty","independence"]},
+  {name:"Reading Terminal Market",lat:39.9532,lon:-75.1593,cat:"Food",dur:75,open:8,close:18,crowd:"High",note:"One of America's oldest public markets — get a cheesesteak",kw:["reading terminal","cheesesteak","market","food"]},
+  {name:"Philadelphia Museum of Art",lat:39.9656,lon:-75.1810,cat:"Museum",dur:150,open:10,close:17,crowd:"Medium",note:"Run the Rocky steps! World-class collection inside",kw:["philadelphia museum","rocky","art museum","rocky steps"]},
+  {name:"Rittenhouse Square",lat:39.9495,lon:-75.1720,cat:"Park",dur:45,open:6,close:23,crowd:"Medium",note:"Prettiest park in Philly — great café-hopping area",kw:["rittenhouse","rittenhouse square","park","cafes","coffee"]},
+  {name:"Magic Gardens",lat:39.9421,lon:-75.1559,cat:"Landmark",dur:60,open:11,close:18,crowd:"Low",note:"Immersive mosaic art installation — totally unique",kw:["magic gardens","mosaic","art","unique"]},
+  {name:"South Street",lat:39.9432,lon:-75.1535,cat:"Shopping",dur:75,open:11,close:22,crowd:"Medium",note:"Funky shops, murals, and the famous cheesesteaks",kw:["south street","shopping","cheesesteak"]},
+],
+chicago:[
+  {name:"Millennium Park",lat:41.8827,lon:-87.6233,cat:"Park",dur:60,open:6,close:23,crowd:"High",note:"The Bean is free — best photo spot in Chicago",kw:["millennium park","the bean","cloud gate","bean"]},
+  {name:"Art Institute of Chicago",lat:41.8796,lon:-87.6237,cat:"Museum",dur:150,open:10,close:17,crowd:"High",note:"One of the greatest art museums in the world",kw:["art institute","chicago art","museum","art"]},
+  {name:"Navy Pier",lat:41.8919,lon:-87.6051,cat:"Landmark",dur:90,open:10,close:22,crowd:"High",note:"Iconic pier with Ferris wheel — go at sunset",kw:["navy pier","pier","ferris wheel","lake michigan"]},
+  {name:"Chicago Riverwalk",lat:41.8876,lon:-87.6276,cat:"Park",dur:60,open:6,close:23,crowd:"Medium",note:"Beautiful architecture tour by water",kw:["riverwalk","river","chicago river","architecture"]},
+  {name:"Deep Dish at Lou Malnati's",lat:41.8901,lon:-87.6338,cat:"Food",dur:90,open:11,close:23,crowd:"High",note:"The original deep dish — budget 90 min",kw:["deep dish","pizza","lou malnati","chicago pizza"]},
+  {name:"Magnificent Mile",lat:41.8957,lon:-87.6243,cat:"Shopping",dur:90,open:10,close:21,crowd:"High",note:"Chicago's premier shopping street",kw:["magnificent mile","michigan avenue","shopping"]},
+],
+seattle:[
+  {name:"Pike Place Market",lat:47.6085,lon:-122.3421,cat:"Food",dur:90,open:9,close:18,crowd:"High",note:"Watch the fish toss! Original Starbucks is here",kw:["pike place","market","starbucks"]},
+  {name:"Space Needle",lat:47.6205,lon:-122.3493,cat:"Landmark",dur:90,open:10,close:21,crowd:"High",note:"⚠️ Book tickets in advance — 360° views",kw:["space needle","needle","observation","view"]},
+  {name:"Chihuly Garden and Glass",lat:47.6209,lon:-122.3508,cat:"Museum",dur:90,open:10,close:20,crowd:"Medium",note:"Stunning glass art museum next to the Space Needle",kw:["chihuly","glass","art","museum"]},
+  {name:"Capitol Hill",lat:47.6253,lon:-122.3222,cat:"Shopping",dur:90,open:10,close:22,crowd:"Medium",note:"Seattle's coolest neighborhood — indie coffee, food",kw:["capitol hill","neighborhood","coffee","indie"]},
+  {name:"Seattle Waterfront",lat:47.6063,lon:-122.3417,cat:"Park",dur:60,open:6,close:23,crowd:"Medium",note:"Great views of Elliott Bay and ferries",kw:["waterfront","elliott bay","pier","ferry"]},
+  {name:"Museum of Pop Culture",lat:47.6214,lon:-122.3484,cat:"Museum",dur:120,open:10,close:17,crowd:"Medium",note:"Sci-fi, music, pop culture — incredible Gehry building",kw:["mopop","pop culture","music museum","sci-fi"]},
+]};
+
+const EXAMPLES={
+  boston:{text:"I want to go to Boston for 2 days. I like coffee shops and museums. I want to visit Harvard, Quincy Market, Newbury Street, Isabella Stewart Gardner Museum, and a seafood place near the waterfront. Staying near South Station.",days:2,pace:"Balanced",start:"09:00"},
+  nyc:{text:"Weekend in NYC! Central Park, The Met, DUMBO Brooklyn, High Line, and Brooklyn Bridge. Love Chelsea Market for food.",days:2,pace:"Balanced",start:"09:00"},
+  dc:{text:"2 days in Washington DC. Monuments on the National Mall, Smithsonian Air and Space, Capitol Hill, Georgetown for dinner.",days:2,pace:"Balanced",start:"09:00"},
+  pittsburgh:{text:"Pittsburgh weekend! Mount Washington view, Carnegie Museums, Strip District Saturday morning, Andy Warhol Museum.",days:2,pace:"Balanced",start:"09:30"},
+  philadelphia:{text:"Day trip to Philly. Liberty Bell, Reading Terminal Market cheesesteak, Philadelphia Museum of Art Rocky steps, Magic Gardens.",days:1,pace:"Packed",start:"08:30"},
+  chicago:{text:"Chicago weekend! Millennium Park The Bean, Art Institute, Navy Pier at sunset, deep dish pizza at Lou Malnati's.",days:2,pace:"Balanced",start:"09:00"},
+  seattle:{text:"Seattle 2 days. Pike Place Market fish toss, Space Needle views, Chihuly glass museum, Capitol Hill coffee shops.",days:2,pace:"Balanced",start:"09:00"},
+};
+
+// Community guides for Explore page
+const GUIDES=[
+  {id:1,city:"boston",cityLabel:"Boston",title:"A Perfect Boston Weekend for First-Timers",emoji:"🦞",bg:"linear-gradient(135deg,#1B4FD8,#0891B2)",rating:4.9,reviews:234,days:2,author:"Sarah M.",authorColor:"#1B4FD8",tags:["History","Food","Coffee"],stops:[
+    {name:"North End Coffee & Pastries",dur:"45 min",note:"Start early — Mike's Pastry before the crowds"},
+    {name:"Faneuil Hall & Quincy Market",dur:"60 min",note:"Classic tourist spot but worth it"},
+    {name:"Freedom Trail Walk",dur:"90 min",note:"Self-guided — 16 historic sites"},
+    {name:"Harvard University",dur:"2 hrs",note:"Take the free student tour"},
+    {name:"Boston Common & Public Garden",dur:"45 min",note:"Perfect for golden hour"},
+    {name:"Seaport Seafood District",dur:"75 min",note:"End with a lobster dinner"},
+  ]},
+  {id:2,city:"nyc",cityLabel:"New York City",title:"NYC in 48 Hours: Art, Parks & Brooklyn",emoji:"🗽",bg:"linear-gradient(135deg,#374151,#1B4FD8)",rating:4.8,reviews:412,days:2,author:"James K.",authorColor:"#374151",tags:["Art","Parks","Food"],stops:[
+    {name:"Central Park",dur:"90 min",note:"Rent a bike — do the whole loop"},
+    {name:"The Metropolitan Museum",dur:"2.5 hrs",note:"Egyptian wing & Impressionists are unmissable"},
+    {name:"High Line",dur:"60 min",note:"Walk south to Chelsea Market"},
+    {name:"Chelsea Market",dur:"60 min",note:"Best lunch spot in NYC"},
+    {name:"DUMBO Brooklyn",dur:"90 min",note:"Manhattan Bridge arch photo — arrive by 9am"},
+    {name:"Brooklyn Bridge Walk",dur:"60 min",note:"Walk back to Manhattan at sunset"},
+  ]},
+  {id:3,city:"dc",cityLabel:"Washington D.C.",title:"D.C. Monuments & Museums in a Day",emoji:"🏛️",bg:"linear-gradient(135deg,#0A1628,#1B4FD8)",rating:4.7,reviews:189,days:1,author:"Priya R.",authorColor:"#0A1628",tags:["History","Free","Monuments"],stops:[
+    {name:"Lincoln Memorial",dur:"45 min",note:"Sunrise is breathtaking — go early"},
+    {name:"National Mall Walk",dur:"60 min",note:"Walk east toward the Capitol"},
+    {name:"Smithsonian Air & Space",dur:"2 hrs",note:"Book timed entry — free!"},
+    {name:"National Portrait Gallery",dur:"90 min",note:"Beautiful courtyard for lunch"},
+    {name:"Georgetown",dur:"90 min",note:"Dinner along the Potomac waterfront"},
+  ]},
+  {id:4,city:"pittsburgh",cityLabel:"Pittsburgh",title:"Hidden Gem Pittsburgh: The Local's Guide",emoji:"🌉",bg:"linear-gradient(135deg,#1B4FD8,#7C3AED)",rating:4.8,reviews:97,days:2,author:"Mike T.",authorColor:"#7C3AED",tags:["Local","Food","Views"],stops:[
+    {name:"Strip District",dur:"90 min",note:"Saturday morning only — go before 11am"},
+    {name:"Andy Warhol Museum",dur:"90 min",note:"All 7 floors — more than you expect"},
+    {name:"Point State Park",dur:"45 min",note:"Three rivers meet here — great photo spot"},
+    {name:"Mount Washington Overlook",dur:"60 min",note:"Take the Duquesne Incline up"},
+    {name:"Primanti Brothers",dur:"45 min",note:"Get the pastrami — fries go inside the sandwich"},
+  ]},
+  {id:5,city:"philadelphia",cityLabel:"Philadelphia",title:"Best of Philly: History, Art & Cheesesteaks",emoji:"🔔",bg:"linear-gradient(135deg,#DC2626,#1B4FD8)",rating:4.7,reviews:156,days:1,author:"Elena V.",authorColor:"#DC2626",tags:["History","Food","Art"],stops:[
+    {name:"Reading Terminal Market",dur:"75 min",note:"Breakfast here — DiNic's roast pork sandwich"},
+    {name:"Liberty Bell & Independence Hall",dur:"90 min",note:"Book your Independence Hall timed ticket online"},
+    {name:"Philadelphia Museum of Art",dur:"2 hrs",note:"Run the Rocky Steps, then explore inside"},
+    {name:"Magic Gardens",dur:"60 min",note:"Isabella Stewart Gardner of Philly — totally unique"},
+    {name:"South Street",dur:"60 min",note:"End with a cheesesteak at Pat's or Geno's"},
+  ]},
+  {id:6,city:"chicago",cityLabel:"Chicago",title:"Chicago Deep Dive: Architecture, Art & Deep Dish",emoji:"🌬️",bg:"linear-gradient(135deg,#0A1628,#0891B2)",rating:4.9,reviews:278,days:2,author:"David L.",authorColor:"#0891B2",tags:["Architecture","Art","Food"],stops:[
+    {name:"Millennium Park",dur:"60 min",note:"Cloud Gate (The Bean) at sunrise — no crowds"},
+    {name:"Chicago Riverwalk",dur:"60 min",note:"Architecture boat tour from here — book ahead"},
+    {name:"Art Institute of Chicago",dur:"2.5 hrs",note:"Sunday Afternoon on La Grande Jatte is here"},
+    {name:"Magnificent Mile",dur:"90 min",note:"Window shop or splurge — your call"},
+    {name:"Navy Pier",dur:"90 min",note:"Ferris wheel at sunset — iconic Chicago view"},
+    {name:"Deep Dish at Lou Malnati's",dur:"90 min",note:"Order 45 min in advance — it's worth it"},
+  ]},
+  {id:7,city:"seattle",cityLabel:"Seattle",title:"Seattle Highlights: Coffee, Views & Culture",emoji:"☕",bg:"linear-gradient(135deg,#0D9488,#1B4FD8)",rating:4.8,reviews:143,days:2,author:"Yuki S.",authorColor:"#0D9488",tags:["Coffee","Views","Art"],stops:[
+    {name:"Pike Place Market",dur:"90 min",note:"The fish toss is at 11am — don't miss it"},
+    {name:"Original Starbucks",dur:"20 min",note:"Right in Pike Place — long line but worth a visit"},
+    {name:"Seattle Waterfront",dur:"60 min",note:"Newly renovated — views of Elliott Bay & ferries"},
+    {name:"Chihuly Garden and Glass",dur:"90 min",note:"Most beautiful museum you'll visit this year"},
+    {name:"Space Needle",dur:"90 min",note:"Buy tickets online — skip the line"},
+    {name:"Capitol Hill",dur:"90 min",note:"Best coffee and dinner neighborhood in the city"},
+  ]},
+  {id:8,city:"boston",cityLabel:"Boston",title:"Cambridge & Harvard: The Academic Day Trip",emoji:"🎓",bg:"linear-gradient(135deg,#9D174D,#1B4FD8)",rating:4.6,reviews:88,days:1,author:"Amir H.",authorColor:"#9D174D",tags:["History","Campus","Relaxed"],stops:[
+    {name:"Harvard University",dur:"2 hrs",note:"Free tour from the info center — highly recommend"},
+    {name:"Harvard Art Museums",dur:"90 min",note:"Free on Sundays — three museums in one"},
+    {name:"North End — Coffee & Pastries",dur:"60 min",note:"Cannoli at Mike's Pastry — classic Boston"},
+    {name:"Boston Public Library",dur:"60 min",note:"Free to enter — the reading room is stunning"},
+    {name:"Newbury Street",dur:"90 min",note:"Perfect for an afternoon stroll and dinner"},
+  ]},
+];
+
+let currentGuide=null;
+
+// ════════════════════════════════════════════════════════
+// ALGORITHMS
+// ════════════════════════════════════════════════════════
+function haversine(la1,lo1,la2,lo2){const R=6371000,dLa=(la2-la1)*Math.PI/180,dLo=(lo2-lo1)*Math.PI/180,a=Math.sin(dLa/2)**2+Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLo/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+function nnTSP(pl){if(pl.length<=1)return pl;const v=new Array(pl.length).fill(false),o=[0];v[0]=true;for(let i=1;i<pl.length;i++){const c=o[o.length-1];let b=-1,bd=Infinity;for(let j=0;j<pl.length;j++)if(!v[j]){const d=haversine(pl[c].lat,pl[c].lon,pl[j].lat,pl[j].lon);if(d<bd){bd=d;b=j;}}v[b]=true;o.push(b);}return o.map(i=>pl[i]);}
+
+function getAllTransit(distM){
+  const opts=[];
+  if(distM<3500)opts.push({icon:"🚶",label:"Walk",time:Math.max(5,Math.round((distM/1000)/4.5*60)),cost:"Free",mode:"walk"});
+  if(distM>300&&distM<7000)opts.push({icon:"🚲",label:"Citi Bike",time:Math.max(4,Math.round((distM/1000)/14*60)),cost:"~$4",mode:"bike"});
+  if(distM>400)opts.push({icon:"🚇",label:"Subway / T",time:Math.max(8,Math.round(5+(distM/1000)/24*60)),cost:"$2.75",mode:"subway"});
+  if(distM>600)opts.push({icon:"🚌",label:"Bus",time:Math.max(10,Math.round(7+(distM/1000)/18*60)),cost:"$1.70",mode:"bus"});
+  opts.push({icon:"🚕",label:"Rideshare",time:Math.max(5,Math.round(3+(distM/1000)/28*60)),cost:distM<1200?"$8–12":distM<3000?"$12–18":"$18–30",mode:"ride"});
+  opts.sort((a,b)=>a.time-b.time);
+  if(opts.length>0)opts[0].isFastest=true;
+  const cv=o=>parseFloat(o.cost.replace(/[^0-9.]/g,""))||0;
+  const ci=[...opts].sort((a,b)=>cv(a)-cv(b));
+  if(ci.length>0&&!ci[0].isFastest)ci[0].isCheapest=true;
+  return opts;
+}
+
+function getDayTimes(gridId,days){
+  const t=[];
+  for(let d=0;d<days;d++){const el=document.getElementById(`dt_${gridId}_${d}`);t.push(el?el.value:"09:00");}
+  return t;
+}
+
+function renderDayTimes(gridId,days){
+  days=Math.min(7,Math.max(1,parseInt(days)||2));
+  const grid=document.getElementById(gridId);if(!grid)return;
+  const old=[];for(let d=0;d<7;d++){const el=document.getElementById(`dt_${gridId}_${d}`);if(el)old[d]=el.value;}
+  if(gridId==="heroTimesRow"){
+    // Inline pill style for hero
+    grid.innerHTML="";
+    for(let d=0;d<days;d++){
+      const val=old[d]||"09:00";
+      const pill=document.createElement("div");
+      pill.className="day-time-item";
+      pill.innerHTML=`<span>Day ${d+1}</span><input type="time" id="dt_${gridId}_${d}" value="${val}">`;
+      grid.appendChild(pill);
+    }
+  } else {
+    // Grid style for build panel
+    grid.innerHTML="";
+    grid.style.gridTemplateColumns=days>1?"1fr 1fr":"1fr";
+    for(let d=0;d<days;d++){
+      const val=old[d]||"09:00";
+      grid.innerHTML+=`<div class="dtime-item"><div class="dtime-label">Day ${d+1}</div><input type="time" class="dtime-input" id="dt_${gridId}_${d}" value="${val}"></div>`;
+    }
+  }
+}
+
+function buildItinerary(places,days,pace,startTimes){
+  const cap=PACE_CAP[pace]||4,dm=PACE_DUR[pace]||1;
+  const getSt=(d)=>{const arr=Array.isArray(startTimes)?startTimes:Array(days).fill(startTimes||"09:00");const t=arr[d]||arr[0]||"09:00";const[sh,sm]=t.split(":").map(Number);return(sh||9)*60+(sm||0);};
+  const base=places.find(p=>p.cat==="Transport");
+  const visits=places.filter(p=>p.cat!=="Transport");
+  const perDay=Math.ceil(visits.length/days);
+  const dg=[];for(let d=0;d<days;d++)dg.push(nnTSP(visits.slice(d*perDay,(d+1)*perDay).slice(0,cap)));
+  const itin=[];
+  for(let d=0;d<dg.length;d++){
+    const stops=dg[d];if(!stops.length)continue;
+    let cur=getSt(d);const ds=[];
+    for(let i=0;i<stops.length;i++){
+      const s=stops[i];const dur=Math.round(s.dur*dm);
+      let df=0,mf=[];
+      if(i>0){df=haversine(stops[i-1].lat,stops[i-1].lon,s.lat,s.lon);mf=getAllTransit(df);cur+=mf[0]?.time||0;}
+      const sm=cur;cur+=dur;
+      const tnd=i<stops.length-1?haversine(s.lat,s.lon,stops[i+1].lat,stops[i+1].lon):null;
+      const tnm=tnd!=null?getAllTransit(tnd):[];
+      ds.push({...s,dur,day:d+1,stopNum:i+1,startMin:sm,endMin:cur,modesFrom:mf,distFrom:df,toNextDist:tnd,toNextModes:tnm});
+    }
+    itin.push({day:d+1,stops:ds});
+  }
+  return{itinerary:itin,base};
+}
+
+function feasCheck(d){
+  const tt=d.stops.reduce((s,p)=>s+p.dur+(p.toNextModes[0]?.time||0),0);
+  const tr=d.stops.reduce((s,p)=>s+(p.modesFrom[0]?.time||0),0);
+  let status,color;
+  if(tt>480){status="🔴 Too Packed";color="#DC2626";}
+  else if(tt>360){status="🟡 Slightly Full";color="#D97706";}
+  else{status="🟢 Realistic";color="#059669";}
+  const recs=[];
+  if(tt>480)recs.push(`Day ${d.day} is ${(tt/60).toFixed(1)}h — remove 1–2 stops.`);
+  if(tr>90)recs.push(`Day ${d.day} has ${tr} min of transit — group closer stops.`);
+  d.stops.filter(s=>s.note.includes("⚠️")).forEach(s=>recs.push(`<b>${s.name}</b>: ${s.note}`));
+  return{status,color,totalTime:tt,transitTime:tr,recs};
+}
+
+function fmt(m){const h=Math.floor(m/60)%24,mi=m%60,ap=h>=12?"PM":"AM";return`${h>12?h-12:h===0?12:h}:${mi.toString().padStart(2,"0")} ${ap}`;}
+
+// ════════════════════════════════════════════════════════
+// PARSE
+// ════════════════════════════════════════════════════════
+function getCityKey(text){
+  const lo=text.toLowerCase();
+  if(/new york|nyc|brooklyn|manhattan/.test(lo))return "nyc";
+  if(/washington|d\.c\.|\bdc\b|smithsonian|georgetown/.test(lo))return "dc";
+  if(/pittsburgh|carnegie|strip district|warhol/.test(lo))return "pittsburgh";
+  if(/philadelphia|philly|liberty bell|cheesesteak|reading terminal/.test(lo))return "philadelphia";
+  if(/chicago|deep dish|millennium park|navy pier|the bean/.test(lo))return "chicago";
+  if(/seattle|pike place|space needle|chihuly/.test(lo))return "seattle";
+  return "boston";
+}
+
+function recommendPopularPlaces(cityKey,days,pace){
+  const cap=PACE_CAP[pace]||4;
+  const db=CITY_DB[cityKey]||[];
+  const target=Math.max(3,Math.min(db.filter(p=>p.cat!=="Transport").length,days*cap));
+  const priority={
+    boston:["Boston Common & Public Garden","Quincy Market","Faneuil Hall","North End — Coffee & Pastries","Harvard University","Newbury Street","Seaport Seafood District","Isabella Stewart Gardner Museum","Museum of Fine Arts","Boston Public Library","Beacon Hill"],
+    nyc:["Central Park","The Metropolitan Museum","DUMBO Brooklyn","High Line","Chelsea Market","Brooklyn Bridge Walk","MoMA","Times Square"],
+    dc:["National Mall","Lincoln Memorial","Smithsonian Air & Space","Capitol Building","Georgetown Waterfront","Eastern Market"],
+    pittsburgh:["Mount Washington Overlook","Strip District","Point State Park","Andy Warhol Museum","Carnegie Museum of Art","Primanti Brothers"],
+    philadelphia:["Liberty Bell & Independence Hall","Reading Terminal Market","Philadelphia Museum of Art","Rittenhouse Square","Magic Gardens","South Street"],
+    chicago:["Millennium Park","Chicago Riverwalk","Art Institute of Chicago","Navy Pier","Deep Dish at Lou Malnati's","Magnificent Mile"],
+    seattle:["Pike Place Market","Space Needle","Chihuly Garden and Glass","Seattle Waterfront","Capitol Hill","Original Starbucks"]
+  };
+  return (priority[cityKey]||db.filter(p=>p.cat!=="Transport").map(p=>p.name)).slice(0,target);
+}
+
+function parseInput(text,days=2,pace="Balanced"){
+  const lo=text.toLowerCase();
+  const ck=getCityKey(text);
+  const db=CITY_DB[ck];
+  const matched=new Set();
+  const base=db.find(p=>p.cat==="Transport");
+  if(base)matched.add(base.name);
+
+  let explicitMatches=0;
+  for(const p of db){
+    if(p.cat==="Transport")continue;
+    for(const kw of p.kw){
+      if(lo.includes(kw)){matched.add(p.name);explicitMatches++;break;}
+    }
+  }
+
+  // If user only gives a city / days / hotel area, auto-fill with popular highlights.
+  if(explicitMatches===0){
+    recommendPopularPlaces(ck,days,pace).forEach(n=>matched.add(n));
+  }
+
+  // If user gives too few places for the selected trip length, top up with popular highlights.
+  const minStops=Math.min(days*(PACE_CAP[pace]||4), db.filter(p=>p.cat!=="Transport").length);
+  if(matched.size-1<Math.min(3,minStops)){
+    recommendPopularPlaces(ck,days,pace).forEach(n=>{if(matched.size-1<minStops)matched.add(n);});
+  }
+  return db.filter(p=>matched.has(p.name));
+}
+
+
+function encName(n){return encodeURIComponent(n);}
+function getCityFromPlaces(places){
+  for(const [ck,db] of Object.entries(CITY_DB)){
+    const names=new Set(db.map(p=>p.name));
+    if(places.filter(p=>names.has(p.name)).length>0)return ck;
+  }
+  return "boston";
+}
+function getContextControls(context){
+  if(context==="build"){
+    const days=parseInt(document.getElementById("buildDays")?.value)||CUR?.itinerary?.length||2;
+    const pace=document.getElementById("buildPace")?.value||"Balanced";
+    const startTimes=getDayTimes("buildTimesGrid",days);
+    return{days,pace,startTimes};
+  }
+  const days=parseInt(document.getElementById("tripDays")?.value)||CUR?.itinerary?.length||2;
+  const pace=document.getElementById("tripPace")?.value||"Balanced";
+  const startTimes=getDayTimes("heroTimesRow",days);
+  return{days,pace,startTimes};
+}
+function currentPlacesWithBase(){
+  if(!CUR)return[];
+  const all=CUR.itinerary.flatMap(d=>d.stops);
+  const city=getCityFromPlaces(all.concat(CUR.base?[CUR.base]:[]));
+  const db=CITY_DB[city]||[];
+  const base=CUR.base||db.find(p=>p.cat==="Transport");
+  const names=[...new Set(all.map(p=>p.name))];
+  const places=names.map(n=>db.find(p=>p.name===n)).filter(Boolean);
+  return base?[base,...places.filter(p=>p.name!==base.name)]:places;
+}
+function rebuildCurrentRoute(places,context){
+  if(!places||!places.length)return;
+  const {days,pace,startTimes}=getContextControls(context);
+  const res=buildItinerary(places,days,pace,startTimes);
+  if(context==="build"){
+    renderBuildRouteMap(res);
+    const br=document.getElementById("buildResult");
+    br.innerHTML=`<div id="statsRow2"></div><div id="warnBox2"></div><div id="itinCards2"></div>`;
+    renderItinerary(res,{statsEl:"statsRow2",warnEl:"warnBox2",cardsEl:"itinCards2",feasEl:"feasBox2",feasRowsEl:"feasRows2"});
+  }else{
+    renderDiscoverMap(res);
+    renderItinerary(res);
+  }
+}
+function deleteStopByName(rawName,context="discover"){
+  const name=decodeURIComponent(rawName);
+  const places=currentPlacesWithBase();
+  const filtered=places.filter(p=>p.name!==name);
+  if(filtered.filter(p=>p.cat!=="Transport").length===0){showToast("Keep at least one stop");return;}
+  if(context==="build")SEL=SEL.filter(n=>n!==name);
+  rebuildCurrentRoute(filtered,context);
+  showToast("Deleted from itinerary");
+}
+let PENDING_SWAP=null;
+function escHtml(str){
+  return String(str||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+}
+function openSwapSelector(rawName,context="discover"){
+  const name=decodeURIComponent(rawName);
+  const places=currentPlacesWithBase();
+  if(!places.length)return;
+  const city=getCityFromPlaces(places);
+  const db=CITY_DB[city]||[];
+  const old=db.find(p=>p.name===name);
+  if(!old){showToast("Could not find this stop");return;}
+  const currentNames=new Set(places.map(p=>p.name));
+  const sameCat=db.filter(p=>p.cat!=="Transport"&&p.cat===old.cat&&!currentNames.has(p.name));
+  const otherPopular=db.filter(p=>p.cat!=="Transport"&&p.cat!==old.cat&&!currentNames.has(p.name));
+  const candidates=[...sameCat,...otherPopular].slice(0,6);
+  if(!candidates.length){showToast("No more swap options in this city");return;}
+
+  PENDING_SWAP={oldName:name,context,candidates,selectedIndex:null};
+  const candidateHtml=candidates.map((p,i)=>`
+    <button type="button" class="swap-candidate" data-swap-index="${i}" onclick="selectSwapCandidate(${i})" style="width:100%;text-align:left;border:1px solid #E2E8F0;background:white;border-radius:8px;padding:8px 9px;margin-top:6px;cursor:pointer;font-family:Manrope,sans-serif">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <strong style="font-size:12px;color:#0A1628">${CAT_EMOJI[p.cat]||"📍"} ${escHtml(p.name)}</strong>
+        <span style="font-size:10px;color:#1B4FD8;background:#EFF6FF;border-radius:100px;padding:2px 6px;white-space:nowrap">${escHtml(p.cat)}</span>
+      </div>
+      <div style="font-size:10px;color:#64748B;margin-top:3px;line-height:1.35">${escHtml(p.note)}</div>
+    </button>`).join("");
+
+  const html=`<div style="font-family:Manrope,sans-serif;min-width:240px;max-width:280px">
+    <div style="background:#1B4FD8;color:white;padding:8px 10px;border-radius:5px 5px 0 0;font-weight:700">Swap this stop</div>
+    <div style="padding:10px">
+      <div style="font-size:11px;color:#64748B;margin-bottom:6px">Replacing <strong style="color:#0A1628">${escHtml(name)}</strong>. Pick one option, then confirm.</div>
+      ${candidateHtml}
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <button onclick="cancelSwapSelector('${context}')" style="flex:1;border:1px solid #E2E8F0;background:#F8FAFF;color:#64748B;border-radius:7px;padding:7px;font-size:11px;font-weight:700;cursor:pointer">Cancel</button>
+        <button onclick="confirmSwapSelection()" style="flex:1;border:1px solid #1B4FD8;background:#1B4FD8;color:white;border-radius:7px;padding:7px;font-size:11px;font-weight:700;cursor:pointer">Confirm</button>
+      </div>
+    </div>
+  </div>`;
+
+  const targetMap=context==="build"?BMAP:DMAP;
+  if(targetMap)L.popup().setLatLng([old.lat,old.lon]).setContent(html).openOn(targetMap);
+}
+function selectSwapCandidate(i){
+  if(!PENDING_SWAP)return;
+  PENDING_SWAP.selectedIndex=i;
+  document.querySelectorAll(".swap-candidate").forEach(btn=>{
+    const active=Number(btn.dataset.swapIndex)===i;
+    btn.style.background=active?"#EFF6FF":"white";
+    btn.style.borderColor=active?"#1B4FD8":"#E2E8F0";
+  });
+}
+function cancelSwapSelector(context="discover"){
+  PENDING_SWAP=null;
+  const targetMap=context==="build"?BMAP:DMAP;
+  if(targetMap)targetMap.closePopup();
+}
+function confirmSwapSelection(){
+  if(!PENDING_SWAP)return;
+  if(PENDING_SWAP.selectedIndex===null){showToast("Please select a place first");return;}
+  const replacement=PENDING_SWAP.candidates[PENDING_SWAP.selectedIndex];
+  const {oldName,context}=PENDING_SWAP;
+  const places=currentPlacesWithBase();
+  const next=places.map(p=>p.name===oldName?replacement:p);
+  if(context==="build")SEL=SEL.map(n=>n===oldName?replacement.name:n);
+  PENDING_SWAP=null;
+  rebuildCurrentRoute(next,context);
+  const targetMap=context==="build"?BMAP:DMAP;
+  if(targetMap)targetMap.closePopup();
+  showToast(`Swapped to ${replacement.name}`);
+}
+function popupHtml(s,col,context="discover"){
+  const fm=s.modesFrom?.[0];
+  const encoded=encName(s.name);
+  return `<div style="font-family:Manrope,sans-serif;min-width:210px"><div style="background:${col};color:white;padding:7px 10px;border-radius:5px 5px 0 0;font-weight:700">Day ${s.day} · Stop ${s.stopNum}</div><div style="padding:9px 10px"><div style="font-weight:700;font-size:13px;margin-bottom:3px">${escHtml(s.name)}</div><div style="color:#64748B;font-size:11px">⏱️ ~${s.dur} min · 🕐 ${fmt(s.startMin)}</div>${fm&&s.distFrom>0?`<div style="font-size:10px;background:#EFF6FF;padding:3px 7px;border-radius:4px;color:#1B4FD8;margin-top:4px">${fm.icon} ${fm.label} — ~${fm.time} min</div>`:""}<div style="font-size:10px;color:#94A3B8;font-style:italic;margin-top:4px">${escHtml(s.note)}</div><div style="display:flex;gap:6px;margin-top:9px"><button onclick="deleteStopByName('${encoded}','${context}')" style="flex:1;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;border-radius:7px;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer">Delete</button><button onclick="openSwapSelector('${encoded}','${context}')" style="flex:1;border:1px solid #DBEAFE;background:#EFF6FF;color:#1B4FD8;border-radius:7px;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer">Swap</button></div></div></div>`;
+}
+function renderBuildRouteMap(res){
+  const all=res.itinerary.flatMap(d=>d.stops);if(!all.length)return;
+  const ctr=[all.reduce((s,p)=>s+p.lat,0)/all.length,all.reduce((s,p)=>s+p.lon,0)/all.length];
+  initBuildMap(ctr);
+  res.itinerary.forEach(day=>{
+    const col=DAY_COLORS[day.day-1];
+    if(day.stops.length>1)L.polyline(day.stops.map(s=>[s.lat,s.lon]),{color:col,weight:3,opacity:.8,dashArray:"7 4"}).addTo(BMAP);
+    day.stops.forEach(s=>{
+      const ico=L.divIcon({className:"",html:`<div style="background:${col};color:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:Manrope,sans-serif;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,.28)">${s.stopNum}</div>`,iconSize:[24,24],iconAnchor:[12,12]});
+      L.marker([s.lat,s.lon],{icon:ico}).addTo(BMAP).bindPopup(popupHtml(s,col,"build"));
+    });
+  });
+}
+
+// ════════════════════════════════════════════════════════
+// MAPS
+// ════════════════════════════════════════════════════════
+let DMAP=null,BMAP=null,BMK={},BPL=null;
+
+function initDiscoverMap(c){
+  if(DMAP){DMAP.remove();DMAP=null;}
+  DMAP=L.map("map",{zoomControl:true}).setView(c,13);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap © CARTO",subdomains:"abcd",maxZoom:19}).addTo(DMAP);
+}
+
+function renderDiscoverMap(res){
+  const{itinerary,base}=res;const all=itinerary.flatMap(d=>d.stops);if(!all.length)return;
+  const ctr=[all.reduce((s,p)=>s+p.lat,0)/all.length,all.reduce((s,p)=>s+p.lon,0)/all.length];
+  initDiscoverMap(ctr);
+  itinerary.forEach(day=>{
+    const col=DAY_COLORS[day.day-1];
+    if(day.stops.length>1)L.polyline(day.stops.map(s=>[s.lat,s.lon]),{color:col,weight:3,opacity:.8,dashArray:"7 4"}).addTo(DMAP);
+    day.stops.forEach(s=>{
+      const ico=L.divIcon({className:"",html:`<div style="background:${col};color:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:Manrope,sans-serif;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,.28)">${s.stopNum}</div>`,iconSize:[24,24],iconAnchor:[12,12]});
+      L.marker([s.lat,s.lon],{icon:ico}).addTo(DMAP).bindPopup(popupHtml(s,col,"discover"));
+
+    });
+  });
+  if(base){const hi=L.divIcon({className:"",html:`<div style="background:#0A1628;color:white;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,.28)">🏠</div>`,iconSize:[26,26],iconAnchor:[13,13]});L.marker([base.lat,base.lon],{icon:hi}).addTo(DMAP);}
+}
+
+// Build map
+function initBuildMap(c){
+  if(BMAP){BMAP.remove();BMAP=null;}BMK={};
+  BMAP=L.map("buildMap",{zoomControl:true}).setView(c,13);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap © CARTO",subdomains:"abcd",maxZoom:19}).addTo(BMAP);
+}
+function updateBuildMap(){
+  Object.values(BMK).forEach(m=>m.remove());BMK={};
+  if(BPL){BPL.remove();BPL=null;}
+  const city=document.getElementById("buildCity").value;const db=CITY_DB[city];
+  if(!BMAP)return;
+  db.forEach(p=>{
+    const s=SEL.includes(p.name),idx=SEL.indexOf(p.name)+1,col=s?DAY_COLORS[0]:"#94A3B8";
+    const ico=L.divIcon({className:"",html:`<div style="background:${col};color:white;width:${s?24:18}px;height:${s?24:18}px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${s?10:9}px;font-weight:700;font-family:Manrope,sans-serif;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,.22);cursor:pointer">${s?idx:CAT_EMOJI[p.cat]||"📍"}</div>`,iconSize:[s?24:18,s?24:18],iconAnchor:[s?12:9,s?12:9]});
+    const m=L.marker([p.lat,p.lon],{icon:ico}).addTo(BMAP);
+    m.on("click",()=>togglePlace(p.name));
+    m.bindTooltip(`<b>${p.name}</b><br><span style="color:#64748B;font-size:11px">${p.cat} · ~${p.dur} min</span>`,{direction:"top",offset:[0,-8]});
+    BMK[p.name]=m;
+  });
+  if(SEL.length>=2){const coords=SEL.map(n=>{const p=db.find(x=>x.name===n);return[p.lat,p.lon];});BPL=L.polyline(coords,{color:DAY_COLORS[0],weight:2.5,opacity:.7,dashArray:"6 4"}).addTo(BMAP);}
+}
+
+// ════════════════════════════════════════════════════════
+// RENDER ITINERARY UI
+// ════════════════════════════════════════════════════════
+let CUR=null;
+
+function renderItinerary(res,opts={}){
+  CUR=res;
+  const{itinerary}=res;
+  const warns=[];
+  const feasEl=document.getElementById(opts.feasEl||"feasBox");
+  const feasRowsEl=document.getElementById(opts.feasRowsEl||"feasRows");
+  if(feasEl&&feasRowsEl){
+    feasEl.style.display="block";feasRowsEl.innerHTML="";
+    itinerary.forEach(d=>{const f=feasCheck(d);warns.push(...f.recs);const r=document.createElement("div");r.className="feas-row";r.innerHTML=`<span class="feas-day">Day ${d.day}</span><span style="font-weight:700;font-size:.78rem;color:${f.color}">${f.status}</span>`;feasRowsEl.appendChild(r);});
+  }
+
+  const all=itinerary.flatMap(d=>d.stops);
+  const tm=all.reduce((s,p)=>s+p.dur,0);
+  const tr=all.reduce((s,p)=>s+(p.modesFrom[0]?.time||0),0);
+
+  const statsEl=document.getElementById(opts.statsEl||"statsRow");
+  if(statsEl)statsEl.innerHTML=`<div class="stat-chip"><strong>${all.length}</strong> places</div><div class="stat-chip"><strong>${(tm/60).toFixed(1)}h</strong> activities</div><div class="stat-chip"><strong>${tr}m</strong> transit</div>`;
+
+  const warnEl=document.getElementById(opts.warnEl||"warnBox");
+  if(warnEl)warnEl.innerHTML=warns.length?`<div class="warn"><div class="warn-title">⚠️ Action Required</div><ul>${warns.map(w=>`<li>${w}</li>`).join("")}</ul></div>`:"";
+
+  const cardsEl=document.getElementById(opts.cardsEl||"itinCards");
+  if(!cardsEl)return;
+  let h="";
+  itinerary.forEach(day=>{
+    const col=DAY_COLORS[day.day-1];const f=feasCheck(day);
+    h+=`<div class="day-card" style="animation-delay:${(day.day-1)*.1}s">
+      <div class="day-hdr">
+        <div class="day-hdr-left"><div class="day-dot" style="background:${col}"></div><div class="day-label">Day ${day.day}</div></div>
+        <div class="day-meta">${day.stops.length} stops · ${(f.totalTime/60).toFixed(1)}h · ${f.status}</div>
+      </div><div class="stops">`;
+    day.stops.forEach(s=>{
+      let transHtml="";
+      if(s.toNextModes&&s.toNextModes.length>0&&s.toNextDist>0){
+        const dist=s.toNextDist<1000?`${Math.round(s.toNextDist)}m`:`${(s.toNextDist/1000).toFixed(1)}km`;
+        transHtml=`<div class="transit-block"><div class="transit-block-title">🗺️ To next stop <span style="font-weight:400;color:#3B82F6">(${dist})</span></div>`;
+        s.toNextModes.forEach(m=>{transHtml+=`<div class="transit-opt"><div class="t-icon">${m.icon}</div><div class="t-info"><div class="t-mode">${m.label}${m.isFastest?'<span class="t-badge fast">Fastest</span>':''}</div><div class="t-detail">${m.cost}</div></div><div class="t-time">~${m.time} min</div></div>`;});
+        transHtml+=`</div>`;
+      }
+      h+=`<div class="stop"><div class="stop-rail"><div class="stop-num" style="background:${col}">${s.stopNum}</div><div class="stop-line" style="background:${col}"></div></div>
+        <div class="stop-body"><div class="stop-name">${CAT_EMOJI[s.cat]||""} ${s.name}</div>
+        <div class="stop-tags"><span class="tag">${s.cat}</span><span class="tag">⏱ ~${s.dur} min</span><span class="tag">🕐 ${fmt(s.startMin)}</span><span class="tag">👥 ${s.crowd}</span></div>
+        <div class="stop-note">${s.note}</div>${transHtml}</div></div>`;
+    });
+    h+=`</div></div>`;
+  });
+  cardsEl.innerHTML=h;
+  addHistory(res);
+}
+
+// ════════════════════════════════════════════════════════
+// DISCOVER TAB
+// ════════════════════════════════════════════════════════
+function generatePlan(){
+  const text=document.getElementById("userInput").value.trim();
+  const days=parseInt(document.getElementById("tripDays").value)||2;
+  const pace=document.getElementById("tripPace").value;
+  const startTimes=getDayTimes("heroTimesRow",days);
+  if(!text)return;
+  document.getElementById("discoverEmpty").style.display="none";
+  document.getElementById("discoverResult").style.display="none";
+  // Show inline spinner
+  const tmpEl=document.createElement("div");tmpEl.className="spin-wrap";tmpEl.id="tmpSpin";tmpEl.innerHTML=`<div class="spinner"></div><div style="color:var(--muted);font-size:.85rem">Planning your trip…</div>`;
+  document.getElementById("page-discover").appendChild(tmpEl);
+  setTimeout(()=>{
+    const pl=parseInput(text,days,pace);const res=buildItinerary(pl,days,pace,startTimes);
+    document.getElementById("tmpSpin")?.remove();
+    document.getElementById("discoverResult").style.display="block";
+    renderDiscoverMap(res);renderItinerary(res);
+    document.getElementById("discoverResult").scrollIntoView({behavior:"smooth",block:"start"});
+  },500);
+}
+
+function loadExample(k){
+  const e=EXAMPLES[k];
+  document.getElementById("userInput").value=e.text;
+  document.getElementById("tripDays").value=e.days;
+  document.getElementById("tripPace").value=e.pace;
+  renderDayTimes("heroTimesRow",e.days);
+  for(let d=0;d<e.days;d++){const el=document.getElementById(`dt_heroTimesRow_${d}`);if(el)el.value=e.start||"09:00";}
+  if(document.getElementById("page-discover").classList.contains("active"))generatePlan();
+  else{showPage("discover");setTimeout(generatePlan,50);}
+}
+
+// ════════════════════════════════════════════════════════
+// BUILD TAB
+// ════════════════════════════════════════════════════════
+let SEL=[];
+
+function loadCityPlaces(){
+  SEL=[];
+  const city=document.getElementById("buildCity").value;const db=CITY_DB[city];
+  renderBList();
+  const days=parseInt(document.getElementById("buildDays").value)||2;
+  renderDayTimes("buildTimesGrid",days);
+  const ctr=[db.reduce((s,p)=>s+p.lat,0)/db.length,db.reduce((s,p)=>s+p.lon,0)/db.length];
+  initBuildMap(ctr);updateBuildMap();
+}
+
+function renderBList(){
+  const city=document.getElementById("buildCity").value;const db=CITY_DB[city].filter(p=>p.cat!=="Transport");
+  const cats=[...new Set(db.map(p=>p.cat))];let h="";
+  cats.forEach(c=>{
+    h+=`<div class="cat-header">${CAT_EMOJI[c]||""} ${c}</div>`;
+    db.filter(p=>p.cat===c).forEach(p=>{
+      const s=SEL.includes(p.name);
+      h+=`<div class="place-row ${s?"sel":""}" onclick="togglePlace('${p.name.replace(/'/g,"\\'")}')" >
+        <div class="place-check"><svg viewBox="0 0 10 8" fill="none"><polyline points="1,4 4,7 9,1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div style="flex:1;min-width:0"><div class="place-name">${p.name}</div><div class="place-meta">~${p.dur} min · ${p.crowd} crowd</div></div>
+      </div>`;
+    });
+  });
+  document.getElementById("builderList").innerHTML=h;
+}
+
+function togglePlace(n){const i=SEL.indexOf(n);if(i>=0)SEL.splice(i,1);else SEL.push(n);renderBList();updateBuildUI();updateBuildMap();}
+function clearBuilder(){SEL=[];renderBList();updateBuildUI();updateBuildMap();}
+
+function updateBuildUI(){
+  const city=document.getElementById("buildCity").value;const db=CITY_DB[city];
+  const n=SEL.length;const sum=document.getElementById("builderSummary");
+  sum.style.display=n>0?"block":"none";
+  document.getElementById("selCount").textContent=n;
+  document.getElementById("selEst").textContent=`~${(db.filter(p=>SEL.includes(p.name)).reduce((s,p)=>s+p.dur,0)/60).toFixed(1)}h of activities`;
+}
+
+function buildFromPicker(){
+  if(!SEL.length){alert("Please select at least 1 place.");return;}
+  const city=document.getElementById("buildCity").value;const days=parseInt(document.getElementById("buildDays").value)||2;
+  const pace=document.getElementById("buildPace").value;const startTimes=getDayTimes("buildTimesGrid",days);
+  const db=CITY_DB[city];const base=db.find(p=>p.cat==="Transport");
+  const places=base?[base,...SEL.map(n=>db.find(p=>p.name===n)).filter(Boolean)]:SEL.map(n=>db.find(p=>p.name===n)).filter(Boolean);
+  const res=buildItinerary(places,days,pace,startTimes);
+  // Render map with route
+  renderBuildRouteMap(res);
+  // Render result below map
+  const br=document.getElementById("buildResult");
+  br.innerHTML=`<div id="statsRow2"></div><div id="warnBox2"></div><div id="itinCards2"></div>`;
+  renderItinerary(res,{statsEl:"statsRow2",warnEl:"warnBox2",cardsEl:"itinCards2",feasEl:"feasBox2",feasRowsEl:"feasRows2"});
+}
+
+// ════════════════════════════════════════════════════════
+// EXPLORE
+// ════════════════════════════════════════════════════════
+let activeCity="all";
+
+function filterCity(city,el){
+  activeCity=city;
+  document.querySelectorAll(".city-pill").forEach(p=>p.classList.remove("active"));
+  el.classList.add("active");
+  renderGuides();
+}
+
+function renderGuides(){
+  const grid=document.getElementById("exploreGrid");
+  const filtered=activeCity==="all"?GUIDES:GUIDES.filter(g=>g.city===activeCity);
+  grid.innerHTML=filtered.map(g=>`
+    <div class="guide-card" onclick="openGuide(${g.id})">
+      <div class="guide-cover" style="background:${g.bg}">
+        <span style="font-size:3.5rem;opacity:.9">${g.emoji}</span>
+        <div class="guide-badge">⭐ ${g.rating} <span style="color:#94A3B8">(${g.reviews})</span></div>
+      </div>
+      <div class="guide-body">
+        <div class="guide-city">${g.cityLabel} · ${g.days} day${g.days>1?"s":""}</div>
+        <div class="guide-title">${g.title}</div>
+        <div class="guide-meta">
+          <div class="guide-author"><div class="guide-avatar" style="background:${g.authorColor}">${g.author[0]}</div>${g.author}</div>
+          <div class="guide-stats"><span class="stars">${"★".repeat(Math.floor(g.rating))}</span> ${g.rating}</div>
+        </div>
+        <div class="guide-tags">${g.tags.map(t=>`<div class="guide-tag">${t}</div>`).join("")}</div>
+      </div>
+    </div>`).join("");
+}
+
+function openGuide(id){
+  const g=GUIDES.find(x=>x.id===id);if(!g)return;
+  currentGuide=g;
+  document.getElementById("gmCity").textContent=`${g.cityLabel} · ${g.days} day${g.days>1?"s":""}`;
+  document.getElementById("gmTitle").textContent=g.title;
+  document.getElementById("gmMeta").textContent=`By ${g.author} · ⭐ ${g.rating} (${g.reviews} reviews)`;
+  document.getElementById("gmStops").innerHTML=g.stops.map((s,i)=>`<div class="gm-stop"><div class="gm-num" style="background:${DAY_COLORS[0]}">${i+1}</div><div><div class="gm-stop-name">${s.name}</div><div class="gm-stop-meta">~${s.dur} · ${s.note}</div></div></div>`).join("");
+  document.getElementById("guideModal").classList.add("open");
+}
+function closeGuide(){document.getElementById("guideModal").classList.remove("open");}
+function useGuideItinerary(){
+  if(!currentGuide)return;
+  closeGuide();
+  // Build a text from the guide and load it
+  const text=`${currentGuide.cityLabel} trip. I want to visit: ${currentGuide.stops.map(s=>s.name).join(", ")}.`;
+  document.getElementById("userInput").value=text;
+  document.getElementById("tripDays").value=currentGuide.days;
+  renderDayTimes("heroTimesRow",currentGuide.days);
+  showPage("discover");
+  setTimeout(generatePlan,80);
+}
+
+// ════════════════════════════════════════════════════════
+// MY TRIPS
+// ════════════════════════════════════════════════════════
+let SAVED=[],HIST=[];
+const TRIP_COLORS=["#EFF6FF","#F0FDF4","#FFF7ED","#F5F3FF"];
+const TRIP_ICONS=["🦞","🗽","🏛️","🌉","🔔","🌬️","☕","🎒"];
+
+function saveTrip(){
+  if(!CUR)return;
+  const all=CUR.itinerary.flatMap(d=>d.stops);
+  const name=all[0]?.name.split(" ").slice(0,3).join(" ")||"My Trip";
+  const trip={id:Date.now(),name,days:CUR.itinerary.length,stops:all.length,date:new Date().toLocaleDateString(),res:CUR,icon:TRIP_ICONS[Math.floor(Math.random()*TRIP_ICONS.length)],color:TRIP_COLORS[SAVED.length%TRIP_COLORS.length]};
+  SAVED.unshift(trip);renderSaved();showToast("✓ Trip saved!");
+}
+function addHistory(res){
+  const all=res.itinerary.flatMap(d=>d.stops);
+  const trip={id:Date.now(),name:all[0]?.name.split(" ").slice(0,3).join(" ")||"Generated trip",days:res.itinerary.length,stops:all.length,date:new Date().toLocaleDateString(),res,icon:"🕐",color:"#F8FAFF"};
+  HIST.unshift(trip);if(HIST.length>8)HIST.pop();renderHist();
+}
+function tripRowHTML(t,hist=false){return`<div class="trip-row" onclick="loadTrip(${t.id},${hist})">
+  <div class="trip-icon" style="background:${t.color}">${t.icon}</div>
+  <div class="trip-info"><div class="trip-name">${t.name}</div><div class="trip-meta"><span>${t.days} days · ${t.stops} stops</span><span>${t.date}</span></div></div>
+  <div class="trip-arrow">›</div></div>`;}
+function renderSaved(){const el=document.getElementById("savedList");el.innerHTML=SAVED.length?SAVED.map(t=>tripRowHTML(t)).join(""):`<div class="empty-trips">No saved trips yet.</div>`;document.getElementById("savedCount").textContent=SAVED.length;}
+function renderHist(){const el=document.getElementById("histList");el.innerHTML=HIST.length?HIST.map(t=>tripRowHTML(t,true)).join(""):`<div class="empty-trips">No recent history yet.</div>`;document.getElementById("histCount").textContent=HIST.length;}
+function loadTrip(id,hist=false){const list=hist?HIST:SAVED;const t=list.find(x=>x.id===id);if(!t)return;renderDiscoverMap(t.res);renderItinerary(t.res);document.getElementById("discoverResult").style.display="block";document.getElementById("discoverEmpty").style.display="none";showPage("discover");setTimeout(()=>document.getElementById("discoverResult").scrollIntoView({behavior:"smooth"}),100);}
+
+// ════════════════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════════════════
+function showPage(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".tab-item").forEach(t=>t.classList.remove("active"));
+  document.getElementById("page-"+id).classList.add("active");
+  document.getElementById("t-"+id).classList.add("active");
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(id==="build"&&!BMAP)loadCityPlaces();
+}
+
+// ════════════════════════════════════════════════════════
+// EXPORT
+// ════════════════════════════════════════════════════════
+function openExport(){document.getElementById("exportModal").classList.add("open");}
+function closeExport(){document.getElementById("exportModal").classList.remove("open");}
+function exportPDF(){closeExport();window.print();}
+function exportLink(){closeExport();navigator.clipboard?.writeText(window.location.href);showToast("🔗 Link copied!");}
+function exportText(){
+  if(!CUR){closeExport();return;}
+  const lines=["Wander — My Itinerary",""];
+  CUR.itinerary.forEach(d=>{lines.push(`Day ${d.day}`);d.stops.forEach(s=>lines.push(`  ${s.stopNum}. ${s.name} (${fmt(s.startMin)} · ~${s.dur} min)`));lines.push("");});
+  navigator.clipboard?.writeText(lines.join("\n"));closeExport();showToast("📋 Copied as text!");
+}
+function showToast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2800);}
+
+// ════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════
+document.addEventListener("DOMContentLoaded",()=>{
+  renderDayTimes("heroTimesRow",document.getElementById("tripDays")?.value||2);
+  renderDayTimes("buildTimesGrid",document.getElementById("buildDays")?.value||2);
+});
+
+window.addEventListener("load",()=>{
+  // Init map placeholder
+  DMAP=L.map("map",{zoomControl:true}).setView([42.36,-71.06],13);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap © CARTO",subdomains:"abcd",maxZoom:19}).addTo(DMAP);
+  // Init per-day times
+  renderDayTimes("heroTimesRow",2);
+  // Init explore
+  renderGuides();
+});
+</script>
+</body>
+</html>
